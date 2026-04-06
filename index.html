@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClipboardHub - 剪贴板历史</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,'Segoe UI',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh;}
+.app{max-width:900px;margin:0 auto;padding:20px;}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+.header h1{font-size:1.3em;} .header h1 span{color:#14b8a6;}
+.input-area{background:#1e293b;border-radius:12px;padding:16px;margin-bottom:20px;}
+.input-area textarea{width:100%;min-height:100px;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:12px;font-size:14px;resize:vertical;}
+.input-area textarea:focus{outline:none;border-color:#14b8a6;}
+.btn-row{display:flex;gap:8px;margin-top:12px;}
+.btn{padding:10px 20px;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:500;transition:all 0.2s;}
+.btn-primary{background:#14b8a6;color:#000;}
+.btn-primary:hover{background:#0d9488;}
+.btn-secondary{background:#334155;color:#e2e8f0;}
+.btn-secondary:hover{background:#475569;}
+.history{display:flex;flex-direction:column;gap:12px;}
+.history-item{background:#1e293b;border-radius:12px;padding:16px;position:relative;}
+.history-item .content{font-size:14px;word-break:break-all;max-height:100px;overflow:hidden;margin-bottom:8px;}
+.history-item .meta{display:flex;align-items:center;gap:12px;font-size:12px;color:#64748b;}
+.history-item .actions{display:flex;gap:8px;margin-left:auto;}
+.history-item .actions button{padding:4px 8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#64748b;cursor:pointer;font-size:11px;}
+.history-item .actions button:hover{border-color:#14b8a6;color:#14b8a6;}
+.history-item.pinned{border:1px solid #14b8a6;}
+.pin-icon{color:#14b8a6;margin-right:4px;}
+.empty{text-align:center;padding:40px;color:#64748b;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1><span>Clipboard</span>Hub</h1>
+    <button class="btn btn-secondary" onclick="clearAll()">清空历史</button>
+  </div>
+  
+  <div class="input-area">
+    <textarea id="input" placeholder="粘贴内容或输入文本..."></textarea>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="save()">保存</button>
+      <button class="btn btn-secondary" onclick="pasteFromClipboard()">从剪贴板粘贴</button>
+    </div>
+  </div>
+  
+  <div class="history" id="history"></div>
+</div>
+
+<script>
+let history = JSON.parse(localStorage.getItem('clipboardhub_history') || '[]');
+
+function render() {
+  const el = document.getElementById('history');
+  
+  if (history.length === 0) {
+    el.innerHTML = '<div class="empty">暂无历史记录</div>';
+    return;
+  }
+  
+  el.innerHTML = history.map((item, i) => `
+    <div class="history-item ${item.pinned ? 'pinned' : ''}">
+      ${item.pinned ? '<span class="pin-icon">📌</span>' : ''}
+      <div class="content">${escapeHtml(item.content)}</div>
+      <div class="meta">
+        <span>${new Date(item.time).toLocaleString()}</span>
+        <span>${item.content.length} 字符</span>
+        <div class="actions">
+          <button onclick="copy(${i})">复制</button>
+          <button onclick="togglePin(${i})">${item.pinned ? '取消置顶' : '置顶'}</button>
+          <button onclick="remove(${i})">删除</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function save() {
+  const content = document.getElementById('input').value.trim();
+  if (!content) return;
+  
+  history.unshift({
+    content,
+    time: Date.now(),
+    pinned: false
+  });
+  
+  localStorage.setItem('clipboardhub_history', JSON.stringify(history));
+  document.getElementById('input').value = '';
+  render();
+}
+
+function pasteFromClipboard() {
+  navigator.clipboard.readText().then(text => {
+    document.getElementById('input').value = text;
+  });
+}
+
+function copy(i) {
+  navigator.clipboard.writeText(history[i].content);
+}
+
+function togglePin(i) {
+  history[i].pinned = !history[i].pinned;
+  history.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.time - a.time);
+  localStorage.setItem('clipboardhub_history', JSON.stringify(history));
+  render();
+}
+
+function remove(i) {
+  history.splice(i, 1);
+  localStorage.setItem('clipboardhub_history', JSON.stringify(history));
+  render();
+}
+
+function clearAll() {
+  if (confirm('清空所有历史记录？')) {
+    history = [];
+    localStorage.removeItem('clipboardhub_history');
+    render();
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+render();
+</script>
+</body>
+</html>
